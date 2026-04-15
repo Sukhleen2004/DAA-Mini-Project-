@@ -1,0 +1,248 @@
+from collections import deque
+import matplotlib.pyplot as plt
+
+class PassengerNode:
+    def __init__(self, pid, name, age, seat):
+        self.pid = pid
+        self.name = name
+        self.age = age
+        self.seat = seat
+        self.left = None
+        self.right = None
+        self.height = 1
+
+class AVLTree:
+
+    def get_height(self, node):
+        return node.height if node else 0
+
+    def get_balance(self, node):
+        return self.get_height(node.left) - self.get_height(node.right) if node else 0
+
+    def right_rotate(self, y):
+        x = y.left
+        T2 = x.right
+
+        x.right = y
+        y.left = T2
+
+        y.height = 1 + max(self.get_height(y.left), self.get_height(y.right))
+        x.height = 1 + max(self.get_height(x.left), self.get_height(x.right))
+
+        return x
+
+    def left_rotate(self, x):
+        y = x.right
+        T2 = y.left
+
+        y.left = x
+        x.right = T2
+
+        x.height = 1 + max(self.get_height(x.left), self.get_height(x.right))
+        y.height = 1 + max(self.get_height(y.left), self.get_height(y.right))
+
+        return y
+
+    def insert(self, root, pid, name, age, seat):
+        if not root:
+            return PassengerNode(pid, name, age, seat)
+
+        if pid < root.pid:
+            root.left = self.insert(root.left, pid, name, age, seat)
+        else:
+            root.right = self.insert(root.right, pid, name, age, seat)
+
+        root.height = 1 + max(self.get_height(root.left), self.get_height(root.right))
+        balance = self.get_balance(root)
+
+        # Rotations
+        if balance > 1 and pid < root.left.pid:
+            return self.right_rotate(root)
+
+        if balance < -1 and pid > root.right.pid:
+            return self.left_rotate(root)
+
+        if balance > 1 and pid > root.left.pid:
+            root.left = self.left_rotate(root.left)
+            return self.right_rotate(root)
+
+        if balance < -1 and pid < root.right.pid:
+            root.right = self.right_rotate(root.right)
+            return self.left_rotate(root)
+
+        return root
+
+    def inorder(self, root, result):
+        if root:
+            self.inorder(root.left, result)
+            result.append(root)
+            self.inorder(root.right, result)
+
+    def search(self, root, pid):
+        if not root or root.pid == pid:
+            return root
+        elif pid < root.pid:
+            return self.search(root.left, pid)
+        else:
+            return self.search(root.right, pid)
+
+class AirlineSystem:
+    def __init__(self):
+        self.tree = AVLTree()
+        self.root = None
+        self.checkin_queue = deque()
+
+    def book_ticket(self):
+        pid = int(input("Enter Passenger ID: "))
+        name = input("Enter Name: ")
+        age = int(input("Enter Age: "))
+        seat = input("Enter Seat Number (e.g., 10A): ") 
+
+        self.root = self.tree.insert(self.root, pid, name, age, seat)
+        print("Ticket Booked Successfully!")
+
+    def search_passenger(self):
+        pid = int(input("Enter Passenger ID to search: "))
+        p = self.tree.search(self.root, pid)
+
+        if p:
+            print(f"Found: {p.name}, Age: {p.age}, Seat: {p.seat}")
+        else:
+            print("Passenger not found!")
+
+    def checkin(self):
+        pid = int(input("Enter Passenger ID for check-in: "))
+        p = self.tree.search(self.root, pid)
+
+        if p:
+            self.checkin_queue.append(p)
+            print("Added to Check-in Queue!")
+        else:
+            print("Passenger not found!")
+
+    def serve_passenger(self):
+        if self.checkin_queue:
+            p = self.checkin_queue.popleft()
+            print(f"Serving: {p.name} (Seat {p.seat})")
+        else:
+            print("No passengers in queue!")
+
+    def display_sorted(self):
+        passengers = []
+        self.tree.inorder(self.root, passengers)
+
+        if not passengers:
+            print("No passengers found!")
+            return
+
+        print("\nSort by:")
+        print("1. Name")
+        print("2. Age")
+        print("3. Seat Number")
+        choice = int(input("Enter choice: "))
+
+        if choice == 1:
+            passengers.sort(key=lambda x: x.name)
+        elif choice == 2:
+            passengers.sort(key=lambda x: x.age)
+        elif choice == 3:
+            passengers.sort(key=lambda x: str(x.seat))  # works with 10A etc.
+
+        print("\n--- Passenger List ---")
+        for p in passengers:
+            print(f"ID:{p.pid} | Name:{p.name} | Age:{p.age} | Seat:{p.seat}")
+
+
+    def visualize_data(self):
+        passengers = []
+        self.tree.inorder(self.root, passengers)
+
+        if not passengers:
+            print("No passengers to visualize!")
+            return
+
+        ages = [p.age for p in passengers]
+        seats = [p.seat for p in passengers]
+
+        print("\nVisualization Options:")
+        print("1. Age Distribution (Histogram)")
+        print("2. Seat Distribution (Scatter)")
+        print("3. Age Group Pie Chart")
+        choice = int(input("Enter choice: "))
+
+        if choice == 1:
+            plt.hist(ages, bins=5)
+            plt.title("Passenger Age Distribution")
+            plt.xlabel("Age")
+            plt.ylabel("Number of Passengers")
+            plt.show()
+
+        elif choice == 2:
+            # convert seat labels to numbers if possible
+            numeric_seats = []
+            for s in seats:
+                try:
+                    numeric_seats.append(int(''.join(filter(str.isdigit, str(s)))))
+                except:
+                    numeric_seats.append(0)
+
+            plt.scatter(range(len(numeric_seats)), numeric_seats)
+            plt.title("Seat Number Distribution")
+            plt.xlabel("Passenger Index")
+            plt.ylabel("Seat Number")
+            plt.show()
+
+        elif choice == 3:
+            young = sum(1 for age in ages if age < 18)
+            adult = sum(1 for age in ages if 18 <= age <= 60)
+            senior = sum(1 for age in ages if age > 60)
+
+            labels = ["Young (<18)", "Adult (18-60)", "Senior (60+)"]
+            sizes = [young, adult, senior]
+
+            # remove empty groups
+            labels = [labels[i] for i in range(len(sizes)) if sizes[i] > 0]
+            sizes = [s for s in sizes if s > 0]
+
+            plt.pie(sizes, labels=labels, autopct='%1.1f%%')
+            plt.title("Passenger Age Group Distribution")
+            plt.show()
+
+        else:
+            print("Invalid choice!")
+
+def main():
+    system = AirlineSystem()
+
+    while True:
+        print("\n====== Airline Reservation System ======")
+        print("1. Book Ticket")
+        print("2. Search Passenger")
+        print("3. Check-in Passenger")
+        print("4. Serve Passenger")
+        print("5. Display Sorted Passengers")
+        print("6. Visualize Data")
+        print("7. Exit")
+
+        choice = int(input("Enter choice: "))
+
+        if choice == 1:
+            system.book_ticket()
+        elif choice == 2:
+            system.search_passenger()
+        elif choice == 3:
+            system.checkin()
+        elif choice == 4:
+            system.serve_passenger()
+        elif choice == 5:
+            system.display_sorted()
+        elif choice == 6:
+            system.visualize_data()
+        elif choice == 7:
+            print("Thank you!")
+            break
+        else:
+            print("Invalid choice!")
+
+if __name__ == "__main__":
+    main()
